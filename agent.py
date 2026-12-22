@@ -5,7 +5,7 @@ import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from tools import get_policy_count
+from tools import get_policy_count, policy_qa
 
 load_dotenv()
 
@@ -22,11 +22,31 @@ TOOLS_SCHEMA = [
             "description": "返回政策库当前收录的政策条数",
             "parameters": {"type": "object", "properties": {}, "required": []},
         },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "policy_qa",
+            "description": "查询浙江科技政策知识库并回答政策类问题，如申请条件、补贴标准、学时要求、申报流程、专家库管理等。凡涉及政策内容的问题一律调用此工具。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "要查询的政策问题原文"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
     }
 ]
 
 # 模型会调的函数，都登记在这张表上（name -> 真函数）
-TOOL_FUNCS = {"get_policy_count": get_policy_count}
+TOOL_FUNCS = {
+    "get_policy_count": get_policy_count,
+    "policy_qa": policy_qa,
+}
 
 
 def ask(question: str) -> str:
