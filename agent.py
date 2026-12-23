@@ -77,7 +77,78 @@ def ask(question: str) -> str:
                 }
             )
 
+def ask_stream(question: str):
+    """流式版 ask：工具照调，最终答复逐字 yield"""
+    messages = [
+        {"role": "system", "content": "你是政策问答助手。需要数据时必须调用工具，不许编造数字。"},
+        {"role": "user", "content": question},
+    ]
+    while True:
+        stream = client.chat.completions.create(
+            model="glm-4-flash",
+            messages=messages,
+            tools=TOOLS_SCHEMA,
+            stream=True,
+        )
+        content_parts = []      # 这一轮的正文（直答轮才有）
+        tool_calls_parts = {}   # index -> 分片拼装中的工具调用
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if not delta:
+                continue
+            if delta.content:
+                content_parts.append(delta.content)
+                yield delta.content
+            if delta.tool_calls:
+                for piece in delta.tool_calls:
+                    slot = tool_calls_parts.setdefault(
+                        piece.index,
+                        {"id": "", "name": "", "arguments": ""},
+                    )
+                    if piece.id:
+                        slot["id"] += piece.id
+                    if piece.function:
+                        if piece.function.name:
+                            slot["name"] += piece.function.name
+                        if piece.function.arguments:
+                            slot["arguments"] += piece.function.arguments
+        # 这轮收完：拼出了工具调用就执行并回喂，没有就说明正文吐完了
+        if not tool_calls_parts:
+            return
+        assistant_msg = {
+            "role": "assistant",
+            "content": "".join(content_parts) or None,
+            "tool_calls": [
+                {
+                    "id": slot["id"],
+                    "type": "function",
+                    "function": {"name": slot["name"], "arguments": slot["arguments"]},
+                }
+                for slot in tool_calls_parts.values()
+            ],
+        }
+        messages.append(assistant_msg)
+        for call in assistant_msg["tool_calls"]:
+            func = TOOL_FUNCS[call["function"]["name"]]
+            result = func(**json.loads(call["function"]["arguments"] or "{}"))
+            print(f"[执行工具] {call['function']['name']} -> {result}")
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(result, ensure_ascii=False),
+                }
+            )
+        # 回到 while 顶部：带着工具结果再问一轮，下一轮正文继续逐字 yield
 
 if __name__ == "__main__":
-    print("问1:", ask("你好"))
-    print("问2:", ask("库里现在有多少条政策？"))
+    print("问1(流式):")
+    for piece in ask_stream("你好"):
+        print(piece, end="", flush=True)
+    print()
+    print("问2(流式·走工具):")
+    for piece in ask_stream("库里现在有多少条政策？"):
+        print(piece, end="", flush=True)
+    print()
