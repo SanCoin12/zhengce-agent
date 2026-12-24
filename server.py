@@ -4,6 +4,7 @@ import json
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from agent import ask_stream
 
@@ -30,3 +31,6 @@ def ask_stream_endpoint(q: str):
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+app.mount("/", StaticFiles(directory="web", html=True), name="web")
