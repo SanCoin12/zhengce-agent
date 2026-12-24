@@ -80,7 +80,7 @@ def ask(question: str) -> str:
 def ask_stream(question: str):
     """流式版 ask：工具照调，最终答复逐字 yield"""
     messages = [
-        {"role": "system", "content": "你是政策问答助手。需要数据时必须调用工具，不许编造数字。"},
+        {"role": "system", "content": "你是浙江科技政策问答助手。凡是政策内容类问题（申请条件、补贴标准、学时要求、申报流程、专家库等）必须调用 policy_qa 查询知识库，答案必须有据可依，不许编造；只有问政策库收录规模时才用 get_policy_count。"},
         {"role": "user", "content": question},
     ]
     while True:
@@ -100,7 +100,7 @@ def ask_stream(question: str):
                 continue
             if delta.content:
                 content_parts.append(delta.content)
-                yield delta.content
+                yield {"type": "token", "text": delta.content}
             if delta.tool_calls:
                 for piece in delta.tool_calls:
                     slot = tool_calls_parts.setdefault(
@@ -132,7 +132,9 @@ def ask_stream(question: str):
         messages.append(assistant_msg)
         for call in assistant_msg["tool_calls"]:
             func = TOOL_FUNCS[call["function"]["name"]]
+            yield {"type": "tool", "name": call["function"]["name"], "args": call["function"]["arguments"]}
             result = func(**json.loads(call["function"]["arguments"] or "{}"))
+            yield {"type": "tool_result", "name": call["function"]["name"], "result": result}
             print(f"[执行工具] {call['function']['name']} -> {result}")
             messages.append(
                 {
@@ -146,9 +148,15 @@ def ask_stream(question: str):
 if __name__ == "__main__":
     print("问1(流式):")
     for piece in ask_stream("你好"):
-        print(piece, end="", flush=True)
+        if piece["type"] == "token":
+            print(piece["text"], end="", flush=True)
+        else:
+            print(f"[{piece['type']}] {piece['name']}", flush=True)
     print()
     print("问2(流式·走工具):")
     for piece in ask_stream("库里现在有多少条政策？"):
-        print(piece, end="", flush=True)
+        if piece["type"] == "token":
+            print(piece["text"], end="", flush=True)
+        else:
+            print(f"[{piece['type']}] {piece['name']}", flush=True)
     print()

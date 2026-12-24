@@ -21,7 +21,7 @@ app.add_middleware(
 def ask_stream_endpoint(q: str):
     def sse():
         for piece in ask_stream(q):
-            yield f"data: {json.dumps({'delta': piece}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps(piece, ensure_ascii=False)}\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(sse(), media_type="text/event-stream")

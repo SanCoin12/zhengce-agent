@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>zhengce-agent</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 40px auto; background: #f7f7f8; }
+  #box { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  #q { width: 70%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; }
+  #go { padding: 10px 20px; border: none; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; }
+  #status { color: #888; margin: 12px 0; min-height: 20px; }
+  #tools div { background: #eef2ff; border-left: 3px solid #2563eb; padding: 6px 10px; margin: 6px 0; border-radius: 6px; font-size: 13px; color: #555; overflow-wrap: anywhere; white-space: pre-wrap; }
+  #answer { white-space: pre-wrap; line-height: 1.7; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="box">
+  <h3>政策问答 Agent</h3>
+  <input id="q" placeholder="问点什么…" />
+  <button id="go">发送</button>
+  <div id="status"></div>
+  <div id="tools"></div>
+  <div id="answer"></div>
+</div>
+<script>
+  const q = document.getElementById("q");
+  const go = document.getElementById("go");
+  const status = document.getElementById("status");
+  const tools = document.getElementById("tools");
+  const answer = document.getElementById("answer");
+
+  function addToolLine(text) {
+    const item = document.createElement("div");
+    item.textContent = text;
+    tools.appendChild(item);
+  }
+
+  function ask() {
+    const text = q.value.trim();
+    if (!text) return;
+    answer.textContent = "";
+    tools.textContent = "";
+    status.textContent = "连接中…";
+    const es = new EventSource("http://127.0.0.1:8001/ask/stream?q=" + encodeURIComponent(text));
+    es.onmessage = (e) => {
+      if (e.data === "[DONE]") {
+        es.close();
+        status.textContent = "完成";
+        return;
+      }
+      const piece = JSON.parse(e.data);
+      if (piece.type === "token") {
+        status.textContent = "回答中…";
+        answer.textContent += piece.text;
+      } else if (piece.type === "tool") {
+        addToolLine("🔧 调用工具：" + piece.name);
+      } else if (piece.type === "tool_result") {
+        const raw = typeof piece.result === "object" ? JSON.stringify(piece.result) : piece.result;
+        const brief = String(raw).slice(0, 80);
+        addToolLine("✅ " + piece.name + " 返回：" + brief);
+      }
+    };
+    es.onerror = () => {
+      es.close();
+      status.textContent = "连接断了";
+    };
+  }
+  go.onclick = ask;
+  q.onkeydown = (e) => { if (e.key === "Enter") ask(); };
+</script>
+</body>
+</html>
