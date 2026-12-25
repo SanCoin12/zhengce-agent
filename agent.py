@@ -83,6 +83,7 @@ def ask_stream(question: str):
         {"role": "system", "content": "你是浙江科技政策问答助手。凡是政策内容类问题（申请条件、补贴标准、学时要求、申报流程、专家库等）必须调用 policy_qa 查询知识库，答案必须有据可依，不许编造；只有问政策库收录规模时才用 get_policy_count。"},
         {"role": "user", "content": question},
     ]
+    tools_used = False
     while True:
         stream = client.chat.completions.create(
             model="glm-4-flash",
@@ -100,7 +101,8 @@ def ask_stream(question: str):
                 continue
             if delta.content:
                 content_parts.append(delta.content)
-                yield {"type": "token", "text": delta.content}
+                if tools_used:
+                    yield {"type": "token", "text": delta.content}
             if delta.tool_calls:
                 for piece in delta.tool_calls:
                     slot = tool_calls_parts.setdefault(
@@ -116,7 +118,11 @@ def ask_stream(question: str):
                             slot["arguments"] += piece.function.arguments
         # 这轮收完：拼出了工具调用就执行并回喂，没有就说明正文吐完了
         if not tool_calls_parts:
+            if not tools_used:
+                for t in content_parts:
+                    yield {"type": "token", "text": t}
             return
+        tools_used = True
         assistant_msg = {
             "role": "assistant",
             "content": "".join(content_parts) or None,

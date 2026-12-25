@@ -53,6 +53,7 @@
         status.textContent = "回答中…";
         answer.textContent += piece.text;
       } else if (piece.type === "tool") {
+        answer.textContent = "";
         addToolLine("🔧 调用工具：" + piece.name);
       } else if (piece.type === "tool_result") {
         const raw = typeof piece.result === "object" ? JSON.stringify(piece.result) : piece.result;
