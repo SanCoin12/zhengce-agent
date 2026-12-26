@@ -77,10 +77,11 @@ def ask(question: str) -> str:
                 }
             )
 
-def ask_stream(question: str):
+def ask_stream(question: str, history: list = None):
     """流式版 ask：工具照调，最终答复逐字 yield"""
     messages = [
-        {"role": "system", "content": "你是浙江科技政策问答助手。凡是政策内容类问题（申请条件、补贴标准、学时要求、申报流程、专家库等）必须调用 policy_qa 查询知识库，答案必须有据可依，不许编造；只有问政策库收录规模时才用 get_policy_count。"},
+        {"role": "system", "content": "你是浙江科技政策问答助手。凡是政策内容类问题（申请条件、补贴标准、学时要求、申报流程、专家库等）必须调用 policy_qa 查询知识库，答案必须有据可依，不许编造；只有问政策库收录规模时才用 get_policy_count。唯一例外：用户的问题在指代上文已有的回答或引用（如「刚才那条」「第2条」）时，直接用上文信息作答，不要重复调工具。如果用户指代的内容在当前会话上下文中不存在，必须明确说明并调用 policy_qa 查询，严禁编造不存在的引用原文。"},
+    ] + (history or []) + [
         {"role": "user", "content": question},
     ]
     tools_used = False
@@ -152,17 +153,22 @@ def ask_stream(question: str):
         # 回到 while 顶部：带着工具结果再问一轮，下一轮正文继续逐字 yield
 
 if __name__ == "__main__":
-    print("问1(流式):")
-    for piece in ask_stream("你好"):
-        if piece["type"] == "token":
-            print(piece["text"], end="", flush=True)
-        else:
-            print(f"[{piece['type']}] {piece['name']}", flush=True)
-    print()
-    print("问2(流式·走工具):")
-    for piece in ask_stream("库里现在有多少条政策？"):
-        if piece["type"] == "token":
-            print(piece["text"], end="", flush=True)
-        else:
-            print(f"[{piece['type']}] {piece['name']}", flush=True)
-    print()
+    def run(q, hist=None):
+        out = []
+        for piece in ask_stream(q, hist):
+            if piece["type"] == "token":
+                out.append(piece["text"])
+                print(piece["text"], end="", flush=True)
+            else:
+                print(f"[{piece['type']}] {piece['name']}", flush=True)
+        print()
+        return "".join(out)
+
+    print("问1(直答):")
+    run("你好")
+    print("问2(走工具):")
+    hist = []
+    ans = run("库里现在有多少条政策？", hist)
+    hist.append({"role": "assistant", "content": ans})
+    print("问3(记忆·不应再调工具):")
+    run("刚才你说的那个数字是多少？再报一次", hist)

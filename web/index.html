@@ -8,6 +8,7 @@
   #box { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
   #q { width: 70%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; }
   #go { padding: 10px 20px; border: none; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; }
+  #new { padding: 10px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #666; cursor: pointer; margin-left: 8px; }
   #status { color: #888; margin: 12px 0; min-height: 20px; }
   #tools div { background: #eef2ff; border-left: 3px solid #2563eb; padding: 6px 10px; margin: 6px 0; border-radius: 6px; font-size: 13px; color: #555; overflow-wrap: anywhere; white-space: pre-wrap; }
   #answer { white-space: pre-wrap; line-height: 1.7; margin-top: 12px; }
@@ -18,6 +19,7 @@
   <h3>政策问答 Agent</h3>
   <input id="q" placeholder="问点什么…" />
   <button id="go">发送</button>
+  <button id="new">新对话</button>
   <div id="status"></div>
   <div id="tools"></div>
   <div id="answer"></div>
@@ -28,6 +30,19 @@
   const status = document.getElementById("status");
   const tools = document.getElementById("tools");
   const answer = document.getElementById("answer");
+  let sid = localStorage.getItem("sid");
+  if (!sid) {
+    sid = crypto.randomUUID();
+    localStorage.setItem("sid", sid);
+  }
+  const newBtn = document.getElementById("new");
+  newBtn.onclick = () => {
+    sid = crypto.randomUUID();
+    localStorage.setItem("sid", sid);
+    answer.textContent = "";
+    tools.textContent = "";
+    status.textContent = "已开新对话";
+  };
 
   function addToolLine(text) {
     const item = document.createElement("div");
@@ -41,7 +56,7 @@
     answer.textContent = "";
     tools.textContent = "";
     status.textContent = "连接中…";
-    const es = new EventSource("http://127.0.0.1:8001/ask/stream?q=" + encodeURIComponent(text));
+    const es = new EventSource("http://127.0.0.1:8001/ask/stream?q=" + encodeURIComponent(text) + "&sid=" + sid);
     es.onmessage = (e) => {
       if (e.data === "[DONE]") {
         es.close();
