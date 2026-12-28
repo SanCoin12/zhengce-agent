@@ -49,34 +49,6 @@ TOOL_FUNCS = {
 }
 
 
-def ask(question: str) -> str:
-    messages = [
-        {"role": "system", "content": "你是政策问答助手。需要数据时必须调用工具，不许编造数字。"},
-        {"role": "user", "content": question},
-    ]
-    while True:
-        resp = client.chat.completions.create(
-            model="glm-4-flash",
-            messages=messages,
-            tools=TOOLS_SCHEMA,
-        )
-        msg = resp.choices[0].message
-        if not msg.tool_calls:
-            return msg.content  # 模型不再要工具，直接出答案
-        # 模型要调工具：把这条带 tool_calls 的消息先记回对话历史
-        messages.append(msg)
-        for call in msg.tool_calls:
-            func = TOOL_FUNCS[call.function.name]
-            result = func(**json.loads(call.function.arguments or "{}"))
-            print(f"[执行工具] {call.function.name} -> {result}")
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call.id,
-                    "content": json.dumps(result, ensure_ascii=False),
-                }
-            )
-
 def ask_stream(question: str, history: list = None):
     """流式版 ask：工具照调，最终答复逐字 yield"""
     messages = [
